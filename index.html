@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>✨ ANGEL ASCII ✨</title>
+    <link rel="icon" type="image/png" href="ascii.jpeg">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="top">
+    <h1>ANGEL MISHIE</h1>
+    <p>An ascii creation</p>
+    <input type="file" id="upload" accept="image/*" hidden>
+    <label for="upload" class="btn">Choose Photo 📸</label>
+    <button id="replay">Replay Particles ↻</button>
+  </div>
+
+  <div class="controls">
+    <label>Particles <input type="range" id="detail" min="5000" max="25000" step="500" value="18000"></label>
+    <label>Speed <input type="range" id="speed" min="1" max="10" value="9"></label>
+    <select id="color">
+      <option value="#ffffff">White 🤍</option>
+      <option value="#ff4d8d">Pink 💗</option>
+      <option value="#00ff88">Matrix Green 💚</option>
+      <option value="#8affff">Ice Blue 🩵</option>
+    </select>
+    <button id="toAscii">Switch to ASCII Text</button>
+  </div>
+
+  <canvas id="canvas"></canvas>
+  <pre id="ascii" style="display:none"></pre>
+
+  <script src="app.js"></script>
+</body>
+</html>
