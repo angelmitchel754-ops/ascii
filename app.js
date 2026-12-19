@@ -10,6 +10,7 @@ let particles = [];
 let lastImg = null;
 let showAscii = false;
 let color = "#ffffff";
+let usePhotoColor = true; // <-- NEW: keep real photo colors
 
 function resizeCanvas() {
   canvas.width = canvas.clientWidth * 2;
@@ -32,11 +33,10 @@ upload.addEventListener("change", e => {
 });
 
 document.getElementById("replay").onclick = () => lastImg && buildParticles(lastImg);
-colorPicker.onchange = () => { color = colorPicker.value; asciiEl.style.color = color; };
+colorPicker.onchange = () => { color = colorPicker.value; asciiEl.style.color = color; usePhotoColor = false; };
 detailSlider.addEventListener("input", () => lastImg && buildParticles(lastImg));
 
 function buildParticles(img) {
-  // === FIT WHOLE PHOTO - NO CROP, NO STRETCH ===
   const imgRatio = img.width / img.height;
   const canvasRatio = canvas.width / canvas.height;
   let drawW, drawH, offsetX, offsetY;
@@ -48,7 +48,6 @@ function buildParticles(img) {
     offsetX = (canvas.width - drawW) / 2; offsetY = 0;
   }
 
-  // === SAMPLE FULL IMAGE ===
   const W = 280;
   const H = Math.floor(W / imgRatio);
   const off = document.createElement("canvas");
@@ -57,24 +56,22 @@ function buildParticles(img) {
   octx.drawImage(img, 0, 0, W, H);
   let data = octx.getImageData(0, 0, W, H).data;
 
-  // === ANY PHOTO ===
-  // Find darkest & brightest pixel in YOUR photo
   let min = 255, max = 0;
   let grays = [];
+  let colors = []; // <-- NEW: save real colors
   for (let i = 0; i < data.length; i += 4) {
-    const g = (data[i] + data[i+1] + data[i+2]) / 3;
-    grays.push(g);
-    if (g < min) min = g;
-    if (g > max) max = g;
+    const r = data[i], g = data[i+1], b = data[i+2];
+    const gray = (r + g + b) / 3;
+    grays.push(gray);
+    colors.push([r, g, b]); // <-- save it
+    if (gray < min) min = gray;
+    if (gray > max) max = gray;
   }
-  // Stretch it: darkest becomes 0, brightest becomes 255
   const range = Math.max(1, max - min);
   for (let i = 0; i < grays.length; i++) {
-  grays[i] = Math.min(255, (grays[i] - min) / range * 255 * 1.4 + 35);
+    grays[i] = Math.min(255, (grays[i] - min) / range * 255 * 1.4 + 35);
   }
 
-  // === AUTO THRESHOLD ===
-  // Use brightness as threshold
   const sorted = [...grays].sort((a, b) => a-b);
   const threshold = sorted[Math.floor(sorted.length * 0.78)];
 
@@ -85,21 +82,25 @@ function buildParticles(img) {
     for (let x = 0; x < W; x++) {
       const idx = y * W + x;
       const gray = grays[idx];
-      // Keep pixels above auto-threshold, but also keep faint detail
       if (gray > threshold) {
         const strength = (gray - threshold) / (255 - threshold);
         const tx = offsetX + (x / W) * drawW;
         const ty = offsetY + (y / H) * drawH;
+        // Brighten the REAL color same as gray
+        let [r, g, b] = colors[idx];
+        r = Math.min(255, r * 1.4 + 35);
+        g = Math.min(255, g * 1.4 + 35);
+        b = Math.min(255, b * 1.4 + 35);
         targets.push({
           x: tx, y: ty,
           size: 0.8 + strength * 3.0,
-          alpha: 0.25 + strength * 0.75
+          alpha: 0.25 + strength * 0.75,
+          color: `rgb(${r|0},${g|0},${b|0})`
         });
       }
     }
   }
 
-  // If photo is very dark / very light, fallback to keep everything
   if (targets.length < 1000) {
     targets = [];
     for (let y = 0; y < H; y++) {
@@ -108,7 +109,11 @@ function buildParticles(img) {
         const gray = grays[idx];
         const tx = offsetX + (x / W) * drawW;
         const ty = offsetY + (y / H) * drawH;
-        targets.push({ x: tx, y: ty, size: 0.4 + (gray/255)*2.8, alpha: 0.25 + (gray/255)*0.75 });
+        let [r, g, b] = colors[idx];
+        r = Math.min(255, r * 1.4 + 35);
+        g = Math.min(255, g * 1.4 + 35);
+        b = Math.min(255, b * 1.4 + 35);
+        targets.push({ x: tx, y: ty, size: 0.4 + (gray/255)*2.8, alpha: 0.25 + (gray/255)*0.75, color: `rgb(${r|0},${g|0},${b|0})` });
       }
     }
   }
@@ -121,11 +126,11 @@ function buildParticles(img) {
     y: Math.random() * canvas.height,
     tx: t.x, ty: t.y,
     size: t.size, alpha: t.alpha,
+    color: t.color,
     vx: 0, vy: 0,
     delay: Math.random() * 6
   }));
 
-  // ASCII - also auto-fixed
   const CHARS = " .:-=+*#%@";
   let art = "";
   for (let y = 0; y < H; y++) {
@@ -144,9 +149,6 @@ function animate() {
   ctx.fillStyle = "rgba(0,0,0,0.9)";
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   const speed = parseInt(speedSlider.value) / 10;
-  ctx.fillStyle = color;
-  ctx.shadowBlur = 8;
-  ctx.shadowColor = color;
 
   for (let p of particles) {
     if (p.delay > 0) { p.delay--; continue; }
@@ -161,8 +163,12 @@ function animate() {
     p.x += p.vx * 5;
     p.y += p.vy * 5;
     }
+    // Use REAL photo color, unless user picked a color
+    const c = usePhotoColor ? p.color : color;
+    ctx.fillStyle = c;
+    ctx.shadowBlur = 8;
+    ctx.shadowColor = c;
     ctx.globalAlpha = (0.7 + Math.random() * 0.3) * (p.alpha || 1);
-    // Square = solid fill, no gaps
     ctx.fillRect(p.x - p.size/2, p.y - p.size/2, p.size, p.size);
   }
   ctx.globalAlpha = 1;
