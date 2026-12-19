@@ -70,7 +70,7 @@ function buildParticles(img) {
   // Stretch it: darkest becomes 0, brightest becomes 255
   const range = Math.max(1, max - min);
   for (let i = 0; i < grays.length; i++) {
-    grays[i] = (grays[i] - min) / range * 255;
+  grays[i] = Math.min(255, (grays[i] - min) / range * 255 * 1.4 + 35);
   }
 
   // === AUTO THRESHOLD ===
